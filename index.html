@@ -1,0 +1,62 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#1F4E78"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Attendance">
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-192.png"><title>UC Attendance</title>
+<style>
+body{font-family:system-ui,Arial,sans-serif;margin:0;background:#f4f6f8;color:#222;padding-top:env(safe-area-inset-top)}
+.w{max-width:720px;margin:auto;padding:14px}h2{margin:6px 0 12px}
+select,button{font-size:16px;padding:12px;border-radius:10px;border:1px solid #bbb;width:100%;margin-bottom:10px;background:#fff}
+.pr{background:#1F4E78;color:#fff;border:0}.al{background:#e8eef4}
+.cat{background:#1F4E78;color:#fff;padding:8px 12px;border-radius:8px;margin:16px 0 6px;font-weight:700}
+.r{background:#fff;border-radius:10px;padding:10px;margin-bottom:6px;display:flex;align-items:center;justify-content:space-between;gap:8px;border:1px solid #e1e5e9}
+.n{flex:1}.n small{display:block;color:#b45f06}.s button{width:auto;margin:0 0 0 4px;padding:9px 12px}
+.s .p{background:#2e9e5b;color:#fff;border-color:#2e9e5b}.s .a{background:#d64545;color:#fff;border-color:#d64545}
+.m{padding:10px;border-radius:8px;margin:10px 0}.ok{background:#d9f2e3}.er{background:#fde0e0}.in{background:#fff4cc}
+#foot{position:sticky;bottom:0;background:#fff;border-top:1px solid #ddd;padding:10px 14px calc(10px + env(safe-area-inset-bottom));margin:14px -14px 0;display:none}
+</style></head><body><div class="w">
+<h2>UC Attendance</h2>
+<select id="uc"><option value="">Select your UC</option></select>
+<select id="day"><option value="">Select campaign day</option></select>
+<button class="pr" id="load">Load list</button>
+<div id="msg"></div><div id="list"></div>
+<div id="foot"><div id="t" style="margin-bottom:8px"></div><button class="al" id="allp">Mark everyone Present</button><button class="pr" id="sub">Submit attendance</button></div>
+<div id="ios" class="m in" style="display:none">To install: tap the Share icon, then “Add to Home Screen”.</div>
+</div>
+<script>
+const API="https://script.google.com/macros/s/AKfycbyGk7BX2ZT6xN-NhkyK09ISwBaGck2QWcLfIEYwJ0SUIda8aa1ge85sl0VnTx4Oy02X/exec";
+let M=[];const $=i=>document.getElementById(i);
+const say=(t,c)=>{const m=$('msg');m.innerHTML='';if(!t)return;const d=document.createElement('div');d.className='m '+c;d.textContent=t;m.appendChild(d)};
+async function get(q){const r=await fetch(API+'?'+q);const j=await r.json();if(j.error)throw new Error(j.error);return j}
+async function post(b){const r=await fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(b)});const j=await r.json();if(j.error)throw new Error(j.error);return j}
+const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+(async()=>{try{const r=await get('action=init');
+ r.ucs.forEach(u=>{const o=document.createElement('option');o.value=o.textContent=u;$('uc').appendChild(o)});
+ const n=new Date(),today=String(n.getDate()).padStart(2,'0')+'-'+MON[n.getMonth()]+'-'+n.getFullYear();let dd='';
+ r.days.forEach(d=>{const o=document.createElement('option');o.value=d.day;o.textContent='Day '+d.day+(d.date?'  -  '+d.date:'');$('day').appendChild(o);if(d.date.startsWith(today))dd=d.day});
+ try{const u=localStorage.getItem('uc');if(u)$('uc').value=u}catch(e){}
+ if(dd)$('day').value=dd}catch(e){say('Cannot connect: '+e.message,'er')}})();
+$('load').onclick=async()=>{const uc=$('uc').value,day=$('day').value;if(!uc||!day){say('Please select UC and day.','er');return}
+ try{localStorage.setItem('uc',uc)}catch(e){}
+ say('Loading…','in');$('list').innerHTML='';$('foot').style.display='none';
+ try{const r=await get('action=ucdata&uc='+encodeURIComponent(uc)+'&day='+day);M=r.members;draw();
+  say(r.submittedAt?'Already submitted for this UC and day. Change anything and submit again to replace it.':'',r.submittedAt?'in':'')}catch(e){say(e.message,'er')}};
+function draw(){const L=$('list');L.innerHTML='';let cur='';
+ M.forEach(m=>{if(m.cat!==cur){cur=m.cat;const h=document.createElement('div');h.className='cat';h.textContent=cur;L.appendChild(h)}
+  const r=document.createElement('div');r.className='r';const n=document.createElement('div');n.className='n';n.textContent=m.name;
+  if(m.others.length){const s=document.createElement('small');s.textContent='Also covers: '+m.others.join(', ');n.appendChild(s)}
+  const g=document.createElement('div');g.className='s';const p=document.createElement('button');p.textContent='Present';const a=document.createElement('button');a.textContent='Absent';
+  const pt=()=>{p.className=m.status==='Present'?'p':'';a.className=m.status==='Absent'?'a':'';tl()};
+  p.onclick=()=>{m.status='Present';pt()};a.onclick=()=>{m.status='Absent';pt()};m.pt=pt;
+  g.append(p,a);r.append(n,g);L.appendChild(r);pt()});$('foot').style.display='block';tl()}
+function tl(){let p=0,a=0,u=0;M.forEach(m=>m.status==='Present'?p++:m.status==='Absent'?a++:u++);$('t').textContent='Present: '+p+'   Absent: '+a+'   Not marked: '+u}
+$('allp').onclick=()=>M.forEach(m=>{m.status='Present';m.pt&&m.pt()});
+$('sub').onclick=async()=>{if(M.some(m=>!m.status)){say('Please mark every person before submitting.','er');scrollTo(0,0);return}
+ const b=$('sub');b.disabled=true;b.textContent='Saving…';
+ try{const r=await post({uc:$('uc').value,day:$('day').value,entries:M.map(m=>({id:m.id,status:m.status}))});
+  say(r.replaced?'Updated. Earlier submission replaced ('+r.count+' people).':'Submitted ('+r.count+' people). You can reopen and resubmit to correct it.','ok')}
+ catch(e){say('Not saved: '+e.message+'. Check your internet and try again.','er')}
+ b.disabled=false;b.textContent='Submit attendance';scrollTo(0,0)};
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+if(/iphone|ipad/i.test(navigator.userAgent)&&!navigator.standalone)$('ios').style.display='block';
+</script></body></html>
